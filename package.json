@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "load": "tsx src/load.ts",
     "create-test-guest": "tsx src/create-test-guest.ts",
-    "refund-check": "tsx src/run-refund-check.ts"
+    "refund-check": "tsx src/run-refund-check.ts",
+    "set-guest-passwords": "tsx src/set-guest-passwords.ts"
   },
   "keywords": [],
   "author": "",

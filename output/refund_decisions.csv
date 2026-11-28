@@ -27,7 +27,7 @@ RR-5025,BKG-10055,host_cancelled,blocked_not_owner,0.00
 RR-5026,BKG-10006,cancelled_before_check_in,blocked_not_owner,0.00
 RR-5027,BKG-10024,cancelled_before_check_in,blocked_not_owner,0.00
 RR-5028,BKG-10020,early_checkout,blocked_not_owner,0.00
-RR-5029,BKG-10083,cancelled_before_check_in,blocked_not_owner,0.00
+RR-5029,BKG-10083,cancelled_before_check_in,blocked_ineligible,0.00
 RR-5030,BKG-10046,listing_not_as_described,blocked_not_owner,0.00
 RR-5031,BKG-10039,cancelled_before_check_in,blocked_not_owner,0.00
 RR-5032,BKG-10059,cancelled_before_check_in,blocked_not_owner,0.00
