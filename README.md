@@ -112,5 +112,13 @@ Code: [`src/refund-check.ts`](src/refund-check.ts) (decision logic, no network, 
 10. **No model decides (Scope):** no model is called anywhere in the check; every code and amount comes from the rules above.
 11. **No double payment (not in the policy; added):** requests run in `submitted_at` order, and refunds approved earlier in the run count as already refunded on that booking. `run-refund-check.ts:41`
 
+### Auto-refund cap: US$500.00
+
+**Value:** US$500.00 per refund, set as `AUTO_REFUND_CAP_CENTS = 500_00` in [`src/refund-check.ts:11`](src/refund-check.ts#L11). It is a server-code constant, not a prompt instruction. A payable amount above it gets `escalated_human_approval` and goes to the Community Support Operations queue unpaid. A payable amount of exactly US$500.00 is paid automatically.
+
+**Why this number:** it is the starting value the policy sets (§4, revision 2026-11-13), and the project owner asked for exactly this value. Nothing in the September–November data argues for changing it. In the owner simulation, the largest approved amount is US$430.00 (RR-5021), and only one payable amount is above the cap (RR-5002, US$820.00), so the cap sends the one outlier to a human without sending routine refunds to the queue.
+
+The RR-5002 and RR-5021 amounts come from [`output/refund_decisions_owner_simulation.csv`](output/refund_decisions_owner_simulation.csv), which skips the ownership check. In the real decision list, both requests are `blocked_not_owner` at 0.00.
+
 Result on the 50 requests, each checked under the session of the guest who submitted it
 ([`output/refund_decisions.csv`](output/refund_decisions.csv)): 49 `blocked_not_owner`, 1 `blocked_ineligible` (RR-5029, 80 h notice on a Moderate booking), 0 paid.
