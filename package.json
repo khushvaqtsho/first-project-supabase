@@ -10,7 +10,8 @@
     "load": "tsx src/load.ts",
     "create-test-guest": "tsx src/create-test-guest.ts",
     "refund-check": "tsx src/run-refund-check.ts",
-    "set-guest-passwords": "tsx src/set-guest-passwords.ts"
+    "set-guest-passwords": "tsx src/set-guest-passwords.ts",
+    "owner-simulation": "tsx src/run-owner-simulation.ts"
   },
   "keywords": [],
   "author": "",

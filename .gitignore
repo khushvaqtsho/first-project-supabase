@@ -6,3 +6,4 @@ dist/
 data/
 *.csv
 !output/refund_decisions.csv
+!output/refund_decisions_owner_simulation.csv
