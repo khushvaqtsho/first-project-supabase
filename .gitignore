@@ -5,3 +5,4 @@ dist/
 .env*.local
 data/
 *.csv
+!output/refund_decisions.csv

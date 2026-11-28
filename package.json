@@ -7,7 +7,9 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
-    "load": "tsx src/load.ts"
+    "load": "tsx src/load.ts",
+    "create-test-guest": "tsx src/create-test-guest.ts",
+    "refund-check": "tsx src/run-refund-check.ts"
   },
   "keywords": [],
   "author": "",
