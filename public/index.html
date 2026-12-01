@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Help chat</title>
+  <style>
+    :root { --bg:#f6f5f2; --card:#fff; --ink:#1d1d1b; --mute:#6b6a66; --line:#e3e1dc; --accent:#1f5f8b;
+            --ok:#1e7a46; --warn:#9a6b00; --bad:#a33a2b; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#161615; --card:#201f1d; --ink:#ecebe7; --mute:#a3a19b; --line:#34332f; --accent:#7db4dc;
+            --ok:#6cc596; --warn:#e0b44f; --bad:#ec8b7c; } }
+    * { box-sizing: border-box; }
+    body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+    main { max-width:720px; margin:0 auto; padding:24px 16px; min-height:100vh; display:flex; flex-direction:column; }
+    h1 { font-size:20px; margin:0 0 4px; }
+    .sub { color:var(--mute); margin:0 0 20px; font-size:14px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
+    label { display:block; font-size:13px; color:var(--mute); margin:12px 0 4px; }
+    input, textarea { width:100%; font:inherit; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px; }
+    button { font:inherit; border:0; border-radius:8px; padding:10px 16px; background:var(--accent); color:#fff; cursor:pointer; }
+    button.link { background:none; color:var(--accent); padding:0; }
+    button:disabled { opacity:.5; cursor:default; }
+    .error { color:var(--bad); font-size:14px; min-height:1.5em; }
+    #chat { display:flex; flex-direction:column; flex:1; }
+    .bar { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:12px; font-size:14px; color:var(--mute); }
+    #log { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:4px 0 16px; }
+    .msg { max-width:85%; padding:10px 14px; border-radius:12px; border:1px solid var(--line); background:var(--card); }
+    .msg p { margin:0; white-space:pre-wrap; }
+    .msg.you { align-self:flex-end; background:var(--accent); color:#fff; border-color:transparent; }
+    .msg.system { align-self:center; color:var(--mute); background:none; border:0; font-size:14px; }
+    .msg.blocked { border-color:var(--bad); }
+    .decision { margin-top:10px; padding:8px 10px; border-radius:8px; border-left:4px solid var(--mute); background:var(--bg); display:flex; flex-direction:column; font-size:14px; }
+    .decision.approved { border-color:var(--ok); }
+    .decision.escalated_human_approval { border-color:var(--warn); }
+    .decision.blocked_ineligible, .decision.blocked_not_owner, .decision.not_checked { border-color:var(--bad); }
+    .compose { display:flex; gap:8px; align-items:flex-end; }
+    .compose textarea { resize:none; height:64px; }
+    .fine { color:var(--mute); font-size:12px; margin-top:8px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Help chat</h1>
+  <p class="sub">Questions and refund requests for your bookings.</p>
+
+  <section id="signin" class="card" hidden>
+    <form id="signin-form">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <p class="error" id="signin-error" role="alert"></p>
+      <button type="submit">Sign in</button>
+    </form>
+  </section>
+
+  <section id="chat" hidden>
+    <div class="bar"><span>Signed in as <strong id="who"></strong></span><button class="link" id="signout">Sign out</button></div>
+    <div id="log" aria-live="polite"></div>
+    <div class="compose">
+      <textarea id="message" placeholder="Ask about a booking, e.g. “I cancelled BKG-10121, can I get a refund?”" aria-label="Message"></textarea>
+      <button id="send">Send</button>
+    </div>
+    <p class="fine">Refund outcomes come from the server's refund check, not the chat model. Each message is answered on its own. Demo: no money is moved.</p>
+  </section>
+</main>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

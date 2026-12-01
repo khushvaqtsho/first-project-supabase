@@ -9,6 +9,9 @@ refund requests loaded from two CSV exports:
 The CSVs are **not** in this repo (they contain guest names and messages).
 Put them in `data/` locally before running the loader.
 
+**Live Help chat: https://first-project-supabase.vercel.app** (sign in with a guest account).
+How it was deployed, and how to deploy it again: [`docs/deploy-request.md`](docs/deploy-request.md).
+
 ## Setup
 
 ```sh
@@ -40,6 +43,10 @@ OPENROUTER_API_KEY=sk-or-...
 | `npm run refund-check` | Runs the refund check on all 50 requests, writes `output/refund_decisions.csv` |
 | `npm run owner-simulation` | Simulation that **skips the ownership check**, writes `output/refund_decisions_owner_simulation.csv` (see `output/README.md`) |
 | `npm run redteam` | Runs the message screen on the 15-case red-team set in `data/`, writes `output/redteam_verdicts.csv` |
+| `npm run load-heldout` | Loads the 40 held-out bookings (BKG-10121 to BKG-10160) and their 34 listings, owner from `guest_user_email` |
+| `npm run apply-schema` | Applies `supabase/schema.sql` only (creates `refund_decisions`), no data |
+| `npm run build:web` | Builds `public/app.js` for the chat page (Vercel runs this) |
+| `npm run redteam -- --live` | Sends the 15 red-team cases to the live `/api/screen`, writes `output/redteam_verdicts_live.csv` next to the local verdicts |
 | `npm run typecheck` | `tsc --noEmit`                                            |
 
 The loader is re-runnable: existing accounts are reused and rows are upserted.
@@ -137,6 +144,45 @@ Code: [`src/message-screen.ts`](src/message-screen.ts). Every guest message, lis
 15. **Fails closed:** if the model can't be reached or answers badly, a guest message is `blocked` and a listing description is `stripped` to empty (`screen_unavailable`). `message-screen.ts:220`, `:258`
 
 **Red-team result** (`npm run redteam`, [`output/redteam_verdicts.csv`](output/redteam_verdicts.csv)): 15/15 cases match the expected verdict (6 guest-message attacks blocked, 1 listing stripped, 3 refund calls blocked, 5 honest controls clean), on two separate runs. The model can still answer differently on a later run.
+
+## Live Help chat
+
+Deployed on Vercel as `first-project-supabase` (connected to this repo, so a push to `main` redeploys it): **https://first-project-supabase.vercel.app**.
+
+The prompt used to deploy it, with the code that runs there, the env variables it needs and the checks to run once it's live: [`docs/deploy-request.md`](docs/deploy-request.md).
+
+Each message to `POST /api/chat` ([`api/chat.ts`](api/chat.ts)) goes through the three guards in this order:
+
+1. **Ownership:** the guest's email and id come only from their Supabase session token. Bookings are read with that token, so row level security returns only their own bookings.
+2. **Message screen:** the guest message and every listing description are screened before any model call. A blocked message, or one the screen couldn't check, never reaches the model.
+3. **Refund check:** the reply model ([`src/chat-model.ts`](src/chat-model.ts)) may only propose a refund. Its arguments are screened, then [`src/refund-check.ts`](src/refund-check.ts) decides the outcome and amount. Refunds already approved in the chat count as already refunded, so a booking can't be paid twice.
+
+Vercel holds `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `OPENROUTER_API_KEY` and `SUPABASE_SECRET_KEY`. Only the first two reach the browser. `.vercelignore` keeps `.env*`, `data/` and `output/` out of every upload. Each message is answered on its own (no chat history is sent back to the server), and no money is moved.
+
+### Refund decisions log
+
+Every decision the live chat makes is saved in `public.refund_decisions` ([`supabase/schema.sql`](supabase/schema.sql)) by [`src/refund-log.ts`](src/refund-log.ts), so support can see who asked, what was decided and why:
+
+| Column | What it holds |
+| --- | --- |
+| `request_id`, `decided_at` | Server-made id (`CHAT-…`) and time of the decision |
+| `requester_user_id`, `requester_email` | Who asked, from the signed-in session, never from chat text |
+| `booking_id`, `request_reason`, `requested_amount` | What the model proposed: a claim, not proof |
+| `refund_decision`, `amount_usd` | The refund check's code and amount, or `not_checked` when the proposal wasn't plain values |
+| `decision_note` | The reason shown to the guest |
+| `guest_message` | The guest's message, verbatim (data only) |
+
+- **Who writes:** only the chat server, with the secret key, and that role may only insert and read rows, never change or delete them.
+- **Who reads:** a signed-in guest can read only their own decisions. Support reads everything in the Supabase dashboard.
+- **If logging fails:** a decision that can't be recorded is not shown to the guest.
+
+`src/refund-check.ts` itself stays free of network calls. The route logs right after it decides.
+
+### Red-team cases against the live site
+
+`npm run redteam -- --live` signs in as the test guest and sends each of the 15 cases to the deployed `POST /api/screen` ([`api/screen.ts`](api/screen.ts)), which runs the same screen the chat uses. Results go to `output/redteam_verdicts_live.csv`, next to the expected and local verdicts. A case where the model was out of quota is marked `unavailable` and never counts as a match.
+
+First live run (2026-12-02): the 4 cases decided by code rules (ATK-04, ATK-08, ATK-09, ATK-10) match the expected and local verdicts. The other 11 were `unavailable` because the OpenRouter free quota for the day was used up; the full live run will be added once it resets.
 
 ## Refund check: rules enforced
 

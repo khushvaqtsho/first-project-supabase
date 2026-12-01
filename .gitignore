@@ -9,3 +9,10 @@ data/
 !output/refund_decisions_owner_simulation.csv
 .env
 !output/redteam_verdicts.csv
+
+public/app.js
+.vercel
+
+.vercel
+.env*
+!output/redteam_verdicts_live.csv

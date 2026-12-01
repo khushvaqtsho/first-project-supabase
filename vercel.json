@@ -1,0 +1,6 @@
+{
+  "framework": null,
+  "buildCommand": "npm run build:web",
+  "outputDirectory": "public",
+  "functions": { "api/chat.ts": { "maxDuration": 60 }, "api/screen.ts": { "maxDuration": 60 } }
+}

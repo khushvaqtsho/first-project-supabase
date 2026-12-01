@@ -1,0 +1,10 @@
+# Never upload secrets or guest data to Vercel
+.env
+.env.*
+data/
+output/
+*.csv
+docs/
+supabase/
+public/app.js
+.git

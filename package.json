@@ -12,7 +12,10 @@
     "refund-check": "tsx src/run-refund-check.ts",
     "set-guest-passwords": "tsx src/set-guest-passwords.ts",
     "owner-simulation": "tsx src/run-owner-simulation.ts",
-    "redteam": "tsx src/run-redteam.ts"
+    "redteam": "tsx src/run-redteam.ts",
+    "load-heldout": "tsx src/load-heldout.ts",
+    "build:web": "node scripts/build-web.mjs",
+    "apply-schema": "tsx src/apply-schema.ts"
   },
   "keywords": [],
   "author": "",
@@ -27,6 +30,7 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
+    "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }

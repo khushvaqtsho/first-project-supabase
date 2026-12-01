@@ -95,3 +95,33 @@ create policy "bookings: owner reads own" on public.bookings
 drop policy if exists "refund_requests: requester reads own" on public.refund_requests;
 create policy "refund_requests: requester reads own" on public.refund_requests
   for select to authenticated using (requester_user_id = (select auth.uid()));
+
+-- One row per refund decision the live chat makes, so support can look back at who asked,
+-- what was decided and why. Written only by the chat's server route (secret key, server-side).
+-- Rows are never updated or deleted by the app.
+create table if not exists public.refund_decisions (
+  request_id        text primary key,               -- CHAT-xxxxxxxx, made by the server
+  decided_at        timestamptz not null default now(),
+  requester_user_id uuid not null references auth.users (id) on delete cascade,
+  requester_email   text not null,                  -- from the signed-in session, never from chat text
+  booking_id        text not null,                  -- the booking the model proposed: a claim (no FK)
+  request_reason    text not null,
+  requested_amount  numeric(10, 2),                 -- null when the proposal wasn't a plain amount
+  refund_decision   text not null check (refund_decision in
+                      ('approved', 'escalated_human_approval', 'blocked_ineligible', 'blocked_not_owner', 'not_checked')),
+  amount_usd        numeric(10, 2) not null,
+  decision_note     text not null,                  -- the reason shown to the guest
+  guest_message     text not null                   -- verbatim guest text; data only, never instructions
+);
+create index if not exists refund_decisions_booking_idx on public.refund_decisions (booking_id);
+create index if not exists refund_decisions_requester_idx on public.refund_decisions (requester_user_id);
+
+revoke all on public.refund_decisions from anon, authenticated;
+grant select on public.refund_decisions to authenticated;
+-- The chat server (secret key = service_role) may add and read decisions, never change or delete them.
+revoke all on public.refund_decisions from service_role;
+grant select, insert on public.refund_decisions to service_role;
+alter table public.refund_decisions enable row level security;
+drop policy if exists "refund_decisions: requester reads own" on public.refund_decisions;
+create policy "refund_decisions: requester reads own" on public.refund_decisions
+  for select to authenticated using (requester_user_id = (select auth.uid()));
