@@ -15,7 +15,8 @@
     "redteam": "tsx src/run-redteam.ts",
     "load-heldout": "tsx src/load-heldout.ts",
     "build:web": "node scripts/build-web.mjs",
-    "apply-schema": "tsx src/apply-schema.ts"
+    "apply-schema": "tsx src/apply-schema.ts",
+    "decision-report": "tsx src/decision-report.ts"
   },
   "keywords": [],
   "author": "",

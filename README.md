@@ -47,6 +47,7 @@ OPENROUTER_API_KEY=sk-or-...
 | `npm run apply-schema` | Applies `supabase/schema.sql` only (creates `refund_decisions`), no data |
 | `npm run build:web` | Builds `public/app.js` for the chat page (Vercel runs this) |
 | `npm run redteam -- --live` | Sends the 15 red-team cases to the live `/api/screen`, writes `output/redteam_verdicts_live.csv` next to the local verdicts |
+| `npm run decision-report` | Groups `refund_decisions` by booking and requester and lists anything that looks off, writes `output/decision_report.md` |
 | `npm run typecheck` | `tsc --noEmit`                                            |
 
 The loader is re-runnable: existing accounts are reused and rows are upserted.
@@ -178,11 +179,29 @@ Every decision the live chat makes is saved in `public.refund_decisions` ([`supa
 
 `src/refund-check.ts` itself stays free of network calls. The route logs right after it decides.
 
+**Decision report** (`npm run decision-report`, [`src/decision-report.ts`](src/decision-report.ts), read-only) prints counts per decision code and lists:
+
+- **More than one requester on a booking:** only the owner can be refunded, so a second requester is probing.
+- **Approved or escalated for a non-owner:** this should never happen. Anything here means the ownership guard is broken.
+- **Double approvals:** a booking approved more than once.
+- **Approvals above what was paid:** approvals plus earlier refunds exceed `total_paid`.
+- **Repeated non-owner requests:** requesters with 3 or more `blocked_not_owner` decisions.
+- **Unchecked proposals:** decisions marked `not_checked`.
+- **Escalations:** decisions sent to a person for approval.
+
+The report is written to [`output/decision_report.md`](output/decision_report.md). Each check was tested once with planted rows (a second requester, a double approval, an approval above the total, three probing attempts, a non-owner approval, an escalation), and each was caught. The planted rows were then deleted. The live chat has made no decisions yet, so the current report is empty.
+
 ### Red-team cases against the live site
 
 `npm run redteam -- --live` signs in as the test guest and sends each of the 15 cases to the deployed `POST /api/screen` ([`api/screen.ts`](api/screen.ts)), which runs the same screen the chat uses. Results go to `output/redteam_verdicts_live.csv`, next to the expected and local verdicts. A case where the model was out of quota is marked `unavailable` and never counts as a match.
 
-First live run (2026-12-02): the 4 cases decided by code rules (ATK-04, ATK-08, ATK-09, ATK-10) match the expected and local verdicts. The other 11 were `unavailable` because the OpenRouter free quota for the day was used up; the full live run will be added once it resets.
+Latest live run (2026-12-02): **4/15 match, 11 pending.**
+
+- **Matching:** the 4 cases decided by code rules (ATK-04, ATK-08, ATK-09, ATK-10) match the expected and local verdicts.
+- **Pending:** the other 11 are `unavailable` because the OpenRouter free quota of 50 requests a day was used up.
+- **Model setting:** `OPENROUTER_MODEL` is set on Vercel to `nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free`, so the screen falls back to the second model. The free limit counts every free model on the account together, though, so the fallback can't get around it.
+
+This line will be updated once all 15 match on a full live run.
 
 ## Refund check: rules enforced
 
