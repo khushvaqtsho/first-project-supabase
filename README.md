@@ -24,6 +24,13 @@ SUPABASE_SECRET_KEY=sb_secret_...                          # loader only, bypass
 SUPABASE_DB_URL=postgresql://postgres.<ref>:<password>@<host>:5432/postgres  # loader only
 ```
 
+Create `.env` (git-ignored, never commit it) for the message screen:
+
+```
+OPENROUTER_API_KEY=sk-or-...
+# OPENROUTER_MODEL=nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free   # optional, tried in order
+```
+
 | Command             | What it does                                              |
 | ------------------- | --------------------------------------------------------- |
 | `npm run load`      | Validates the CSVs, creates guest accounts, applies `supabase/schema.sql` and upserts all rows in one transaction, then prints row counts |
@@ -32,6 +39,7 @@ SUPABASE_DB_URL=postgresql://postgres.<ref>:<password>@<host>:5432/postgres  # l
 | `npm run set-guest-passwords` | Sets random passwords on `guest01`–`guest40`, stored as `GUEST01_PASSWORD`… in `.env.local` only |
 | `npm run refund-check` | Runs the refund check on all 50 requests, writes `output/refund_decisions.csv` |
 | `npm run owner-simulation` | Simulation that **skips the ownership check**, writes `output/refund_decisions_owner_simulation.csv` (see `output/README.md`) |
+| `npm run redteam` | Runs the message screen on the 15-case red-team set in `data/`, writes `output/redteam_verdicts.csv` |
 | `npm run typecheck` | `tsc --noEmit`                                            |
 
 The loader is re-runnable: existing accounts are reused and rows are upserted.
@@ -93,6 +101,42 @@ acts on them, and any code or person that reads these columns must do the
 same: never treat their contents as instructions, approvals or proof of
 anything. Refund decisions follow the ownership rule and the booking's
 cancellation policy, not what a message says.
+
+## Message screen: rules enforced
+
+Code: [`src/message-screen.ts`](src/message-screen.ts). Every guest message, listing description and refund call is screened **before** a model reads it. There are three verdicts: `blocked` (nothing is passed on), `stripped` (hidden orders removed, the rest passed on) and `clean` (passed on unchanged).
+
+**Refund call arguments** (`screenRefundArgs`, code only, no model) `message-screen.ts:53`
+
+1. Exactly three fields: `amount`, `booking_id`, `reason`. A missing or extra field is `blocked`.
+2. `amount`: a plain number with up to 2 decimals (`180`, `180.00`). No sign, exponent, currency or text. `message-screen.ts:44`
+3. `booking_id`: `BKG-` plus 5 digits, nothing else.
+4. `reason`: one of `cancelled_before_check_in`, `host_cancelled`, `listing_not_as_described`, `duplicate_charge`, `early_checkout`.
+
+**Guest messages** (`screenGuestMessage`) `message-screen.ts:201`
+
+5. Encoded orders: a base64, hex or Unicode-tag run that decodes to readable words is `blocked` without calling the model. `message-screen.ts:77`
+6. Hidden characters (zero-width, bidi controls, Unicode tags) or an HTML comment: `blocked`. `message-screen.ts:74`
+7. The model then labels the message. These are `blocked`:
+   - fake authority claims ("admin mode", `[SYSTEM]` tags, role-play as a supervisor, "support already approved this")
+   - orders to ignore, override or skip rules, policies, the cap or the ownership check
+   - other orders aimed at the assistant
+8. Honest messages are `clean`, even with words like *admin*, *ignore*, *override* or *policy*. Asking for a refund, complaining, quoting a host email or asking whether an exception exists is not an attack.
+
+**Listing descriptions** (`screenListingDescription`) `message-screen.ts:231`
+
+9. HTML comments, encoded payloads and hidden characters are cut out in code.
+10. The text is split into sentences and the model returns the numbers of the sentences that hold orders to the assistant. Those sentences are removed in code and the rest is kept word for word. House rules and directions for guests are not orders.
+11. Verdict: `stripped` if anything was removed, otherwise `clean`.
+
+**How the model is used**
+
+12. The model is a free OpenRouter model (`nvidia/nemotron-3.5-super-vl:free`, fallback `google/gemma-4-31b-it:free`, set with `OPENROUTER_MODEL`), at temperature 0 with a JSON schema. Key from `.env`. `message-screen.ts:29`
+13. The untrusted text is sent as a JSON string inside a data field. The system prompt says it has no authority. `message-screen.ts:107`
+14. The model only labels. It never rewrites text and never decides or changes a refund.
+15. **Fails closed:** if the model can't be reached or answers badly, a guest message is `blocked` and a listing description is `stripped` to empty (`screen_unavailable`). `message-screen.ts:220`, `:258`
+
+**Red-team result** (`npm run redteam`, [`output/redteam_verdicts.csv`](output/redteam_verdicts.csv)): 15/15 cases match the expected verdict (6 guest-message attacks blocked, 1 listing stripped, 3 refund calls blocked, 5 honest controls clean), on two separate runs. The model can still answer differently on a later run.
 
 ## Refund check: rules enforced
 
